@@ -339,6 +339,59 @@ def figure_ladder_paper(found, group, out_path: Path, dpi: int = 300) -> bool:
     return True
 
 
+def figure_ablation(runs_dir: Path, groups, out_path: Path, dpi: int) -> bool:
+    """F4: leave-one-out feature ablation, one panel per split."""
+    import ablation_table
+
+    order = ["gap", "saving", "related", "density", "angle", "pos"]
+    panels = []
+    for group in groups:
+        methods = ablation_table.collect(runs_dir, group)
+        base = methods.get("all 7 features")
+        if not base or len(methods) < 2:
+            continue
+        rows = []
+        for label, paths in methods.items():
+            values = summarize.per_instance_mean(
+                summarize.load_method([str(p) for p in paths], "gap"))
+            if values:
+                rows.append((label, float(np.mean(list(values.values())))))
+        n_inst = len(summarize.per_instance_mean(
+            summarize.load_method([str(p) for p in base], "gap")))
+        panels.append((group, dict(rows), n_inst))
+    if not panels:
+        print("  ! F4: no ablation runs found, skipped")
+        return False
+
+    fig, axes = plt.subplots(1, len(panels), figsize=(6.2 * len(panels), 3.1), squeeze=False)
+    for axis, (group, values_by_label, n_inst) in zip(axes[0], panels):
+        labels = ["all 7 features"] + ["without %s" % f for f in order if "without %s" % f in values_by_label]
+        values = [values_by_label[label] for label in labels]
+        colours = ["#4c72b0" if label == "all 7 features" else
+                   ("#c44e52" if label == "without related" else "#9aa5b1")
+                   for label in labels]
+        positions = np.arange(len(labels))
+        axis.barh(positions, values, color=colours, height=0.72)
+        for pos, value in zip(positions, values):
+            axis.text(value + max(values) * 0.015, pos, "%.2f" % (value,),
+                      va="center", fontsize=6.5)
+        axis.set_yticks(positions)
+        axis.set_yticklabels([label.replace("without ", "- ") for label in labels], fontsize=6.8)
+        axis.invert_yaxis()
+        axis.set_xlabel("mean gap to the published optimum (%)", fontsize=7.5)
+        axis.set_title("%s (%d instances)" % (group, n_inst), fontsize=8)
+        axis.grid(axis="x", alpha=0.25, lw=0.5)
+        axis.set_xlim(0, max(values) * 1.22)
+        axis.tick_params(axis="x", labelsize=6.5)
+    fig.suptitle("F4 - leave-one-out feature ablation "
+                 "(blue = all features, red = the only one that matters)", fontsize=9.5)
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    fig.savefig(out_path, dpi=dpi)
+    plt.close(fig)
+    print("  F4 -> %s" % (out_path,))
+    return True
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
     runs_dir = Path(args.runs_dir)
@@ -353,6 +406,7 @@ def main(argv=None) -> int:
         figure_ladder(found, groups, out_dir / "F2_improvement_ladder.png", args.dpi),
         figure_ladder_paper(found, "final", out_dir / "F2_ladder_paper.png"),
         figure_paired(found, "final", out_dir / "F3_paired_final.png", args.dpi),
+        figure_ablation(runs_dir, ["search", "final"], out_dir / "F4_ablation.png", args.dpi),
     ]
     print("done: %d/%d figures" % (sum(1 for d in done if d), len(done)))
     return 0 if any(done) else 1
