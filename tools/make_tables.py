@@ -43,13 +43,6 @@ from funsearch_tsp import construct  # noqa: E402
 BASELINE_METHODS = tuple(["lsonly", "random", "worst", "related"] + list(construct.LABELS))
 GROUPS = ("search", "validation", "final")
 
-#: ``_ils_s0`` (free) and ``_raw_llm0`` (raw distance units) name the same thing.
-LLM_PATTERN = re.compile(r"(?:^|_)(raw_)?(?:ils_s|llm)(\d+)$")
-CTL_PATTERN = re.compile(r"(?:^|_)(raw_)?ctl(\d+)$")
-
-#: label -> (backend, requires raw?) used to name the columns in the table.
-STOCHASTIC = (("llm", "llm", LLM_PATTERN), ("control", "ctl", CTL_PATTERN))
-
 
 def parse_args(argv=None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -66,14 +59,16 @@ def parse_args(argv=None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def scale_of(directory: Path, match) -> str:
-    """'raw' or 'free' for one run directory (config.json wins over the tag)."""
-    config = directory / "config.json"
-    try:
-        data = json.loads(config.read_text(encoding="utf-8"))
-        return "raw" if str(data.get("features_scale", "free")).lower() == "raw" else "free"
-    except (OSError, ValueError):
-        return "raw" if match.group(1) else "free"
+#: Only these exact tags belong to the main comparison.  Matching the *tag*
+#: (the part after the timestamp) keeps a 150-candidate probe such as ``big_ctl0``
+#: from being pooled into the ``control`` column as a fourth seed.
+ALLOWED_TAGS = re.compile(r"(?:ils_s|llm|ctl|raw_llm|raw_ctl)\d+")
+
+
+def tag_of(directory: Path):
+    """The tag of a run directory (``<timestamp>_<tag>``), or None."""
+    parts = directory.name.split("_", 1)
+    return parts[1] if len(parts) == 2 else None
 
 
 def discover(runs_dir):
@@ -101,16 +96,17 @@ def discover(runs_dir):
         if runs_dir.is_dir() else []
     for group in GROUPS:
         buckets = {}
-        for label, _key, pattern in STOCHASTIC:
-            for directory in directories:
-                match = pattern.search(directory.name)
-                if not match:
-                    continue
-                csv_path = directory / ("%s.csv" % (group,))
-                if not csv_path.is_file():
-                    continue
-                column = label if scale_of(directory, match) == "free" else label + "-raw"
-                buckets.setdefault(column, []).append((int(match.group(2)), csv_path))
+        for directory in directories:
+            tag = tag_of(directory)
+            if not tag or not ALLOWED_TAGS.fullmatch(tag):
+                continue
+            csv_path = directory / ("%s.csv" % (group,))
+            if not csv_path.is_file():
+                continue
+            label = "llm" if ("llm" in tag or tag.startswith("ils_s")) else "control"
+            column = label + "-raw" if tag.startswith("raw_") else label
+            seed = int(re.search(r"(\d+)$", tag).group(1))
+            buckets.setdefault(column, []).append((seed, csv_path))
         out["stochastic"][group] = {
             column: [path for _, path in sorted(items)]
             for column, items in buckets.items()

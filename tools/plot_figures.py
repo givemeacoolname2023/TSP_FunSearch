@@ -65,7 +65,22 @@ LABELS = {
     "control-raw": "ILS, random weights (raw)",
 }
 
-SEED_PATTERN = {"llm": "*_ils_s{}", "control": "*_ctl{}"}
+#: tag -> (label, colour, linestyle).  The 40-candidate seeds share a blue ramp;
+#: the 150-candidate probe is red and dashed so it cannot be mistaken for a seed.
+CONVERGENCE_SERIES = [
+    ("llm", "LLM-evolved operator", [
+        ("seed 0 (40)", "ils_s0", "#08306b", "-"),
+        ("seed 1 (40)", "ils_s1", "#2171b5", "-"),
+        ("seed 2 (40)", "ils_s2", "#6baed6", "-"),
+        ("seed 0 (150)", "big_s0", "#cb181d", "--"),
+    ]),
+    ("control", "random-weight control", [
+        ("seed 0 (40)", "ctl0", "#08306b", "-"),
+        ("seed 1 (40)", "ctl1", "#2171b5", "-"),
+        ("seed 2 (40)", "ctl2", "#6baed6", "-"),
+        ("seed 0 (150)", "big_ctl0", "#cb181d", "--"),
+    ]),
+]
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -101,56 +116,67 @@ def load_programs(path: Path):
     return rows
 
 
-def find_run(runs_dir: Path, pattern: str):
-    """Newest directory matching a seed pattern (e.g. *_ctl2)."""
-    hits = sorted(p for p in runs_dir.glob(pattern) if p.is_dir())
-    return hits[-1] if hits else None
+def run_with_tag(runs_dir: Path, tag: str):
+    """Newest run directory whose tag (the part after the timestamp) is exactly ``tag``.
+
+    Comparing the tag, rather than pattern-matching the name, keeps ``ctl0`` from
+    also matching ``raw_ctl0`` and ``big_ctl0``.
+    """
+    hits = []
+    for path in runs_dir.iterdir():
+        if not path.is_dir():
+            continue
+        parts = path.name.split("_", 1)
+        if len(parts) == 2 and parts[1] == tag:
+            hits.append(path)
+    return sorted(hits)[-1] if hits else None
 
 
 # ----------------------------------------------------------------- F1
 def figure_convergence(runs_dir: Path, out_path: Path, dpi: int) -> bool:
-    data = {}
-    for name, template in SEED_PATTERN.items():
-        series = []
-        for seed in (0, 1, 2):
-            run = find_run(runs_dir, template.format(seed))
+    fig, axes = plt.subplots(1, len(CONVERGENCE_SERIES),
+                             figsize=(6.4 * len(CONVERGENCE_SERIES), 4.2), squeeze=False)
+    plotted = 0
+    for axis, (_key, title, series) in zip(axes[0], CONVERGENCE_SERIES):
+        for label, tag, colour, style in series:
+            run = run_with_tag(runs_dir, tag)
             if run is None:
                 continue
             rows = load_programs(run / "programs.jsonl")
-            if rows:
-                series.append((seed, run.name, rows))
-        if series:
-            data[name] = series
-    if not data:
-        print("  ! F1: no programs.jsonl found, skipped")
-        return False
-
-    fig, axes = plt.subplots(1, len(data), figsize=(6.2 * len(data), 4.2), squeeze=False)
-    for axis, (name, series) in zip(axes[0], data.items()):
-        colour = "#4c72b0" if name == "llm" else "#8172b3"
-        for seed, _run_name, rows in series:
-            attempts = [a for a, _ok, _s in rows]
-            scores = [s for _a, ok, s in rows if ok]
-            attempts_ok = [a for a, ok, _s in rows if ok]
-            axis.scatter(attempts_ok, scores, s=14, alpha=0.30, color=colour,
-                         edgecolors="none", label=None)
-            best, curve = -np.inf, []
-            for _a, ok, score in rows:
+            if not rows:
+                continue
+            plotted += 1
+            ok_attempts = [a for a, ok, _s in rows if ok]
+            ok_scores = [s for _a, ok, s in rows if ok]
+            axis.scatter(ok_attempts, ok_scores, s=12, alpha=0.22, color=colour,
+                         edgecolors="none")
+            attempts, curve, best = [], [], -np.inf
+            for attempt, ok, score in rows:
                 if ok:
                     best = max(best, score)
+                attempts.append(attempt)
                 curve.append(best if best > -np.inf else np.nan)
-            axis.plot(attempts, curve, color=colour, lw=1.8, alpha=0.9,
-                      label="seed %d" % seed)
-        axis.axhline(0.0, color="black", lw=1.0, ls="--")
-        axis.text(0.015, 0.03, "seed program (random removal)", transform=axis.transAxes,
-                  fontsize=7.5, color="black", alpha=0.75)
-        axis.set_xlabel("candidate program index (API attempts)")
-        axis.set_ylabel("score vs. the seed program")
-        title = "LLM-evolved operator" if name == "llm" else "random-weight control"
-        axis.set_title("%s (thin line = best so far)" % (title,), fontsize=10)
+            axis.plot(attempts, curve, color=colour, lw=1.7, ls=style, alpha=0.95,
+                      label=label)
+            if style == "--" and curve and not np.isnan(curve[-1]):
+                axis.annotate("%.4f" % (curve[-1],), (attempts[-1], curve[-1]),
+                              xytext=(-38, -11), textcoords="offset points",
+                              fontsize=7, color=colour)
+        axis.axhline(0.0, color="black", lw=1.0, ls=":")
+        axis.text(0.015, 0.04, "seed program (random removal)", transform=axis.transAxes,
+                  fontsize=7, color="black", alpha=0.7)
+        axis.set_xlabel("candidate program index (API attempts)", fontsize=8.5)
+        axis.set_ylabel("score vs. the seed program", fontsize=8.5)
+        axis.set_title("%s (line = best so far)" % (title,), fontsize=9.5)
         axis.grid(alpha=0.25, lw=0.6)
-        axis.legend(fontsize=7.5, loc="lower right")
-    fig.suptitle("F1 - convergence on the search group (40 candidates per seed)", fontsize=11)
+        axis.tick_params(labelsize=7.5)
+        axis.legend(fontsize=7, loc="lower right", framealpha=0.9)
+    if not plotted:
+        plt.close(fig)
+        print("  ! F1: no programs.jsonl found, skipped")
+        return False
+    fig.suptitle("F1 - convergence on the search group: three seeds at 40 candidates, "
+                 "seed 0 also at 150", fontsize=10.5)
     fig.tight_layout(rect=(0.01, 0, 1, 0.94))
     fig.savefig(out_path, dpi=dpi)
     plt.close(fig)
