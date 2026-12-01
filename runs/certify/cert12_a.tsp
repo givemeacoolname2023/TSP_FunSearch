@@ -1,0 +1,19 @@
+NAME : cert12_a
+TYPE : TSP
+COMMENT : uniform random instance for exact-optimality certification
+DIMENSION : 12
+EDGE_WEIGHT_TYPE : EUC_2D
+NODE_COORD_SECTION
+1 637 270
+2 41 17
+3 813 913
+4 607 729
+5 544 935
+6 816 3
+7 857 34
+8 730 176
+9 863 541
+10 300 423
+11 28 124
+12 671 647
+EOF
