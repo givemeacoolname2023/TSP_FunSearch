@@ -418,6 +418,71 @@ def figure_ablation(runs_dir: Path, groups, out_path: Path, dpi: int) -> bool:
     return True
 
 
+TRANSFER_STYLE = [
+    ("lsonly", "NN + LS", "#9aa5b1", "o"),
+    ("random", "ILS, random removal", "#55a868", "s"),
+    ("worst", "ILS, worst removal", "#2e7d32", "^"),
+    ("related", "ILS, related removal", "#dd8452", "D"),
+    ("llm", "ILS, evolved operator", "#4c72b0", "o"),
+]
+
+
+def figure_transfer(runs_dir: Path, out_path: Path, dpi: int) -> bool:
+    """F5: gap against instance size on the held-out large split.
+
+    Points, not lines: consecutive instances differ in structure as well as size,
+    so joining them would suggest a size trend that is not there. The horizontal
+    segments mark each method's mean over the 21 instances.
+    """
+    folder = runs_dir / "transfer_eval"
+    if not folder.is_dir():
+        print("  ! F5: no transfer_eval/ found, skipped")
+        return False
+    fig, axis = plt.subplots(figsize=(6.6, 3.8))
+    plotted = 0
+    extents = []
+    for label, nice, colour, marker in TRANSFER_STYLE:
+        path = folder / ("%s.csv" % (label,))
+        if not path.is_file():
+            continue
+        rows = summarize.read_results(str(path))
+        points = sorted((cell["n"], cell["gap"]) for cell in rows.values()
+                        if cell.get("gap") is not None)
+        if not points:
+            continue
+        plotted += 1
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        mean = float(np.mean(ys))
+        strong = label == "llm"
+        axis.scatter(xs, ys, s=34 if strong else 16, marker=marker, color=colour,
+                     alpha=0.9 if strong else 0.45, edgecolors="none", zorder=3)
+        axis.plot([min(xs), max(xs)], [mean, mean], color=colour,
+                  lw=2.0 if strong else 1.1, alpha=0.95 if strong else 0.6,
+                  ls="-" if strong else "--", zorder=2,
+                  label="%s: %.2f%%" % (nice, mean))
+        if label in ("lsonly", "related"):
+            extents += [min(xs), max(xs)]
+    if not plotted:
+        plt.close(fig)
+        print("  ! F5: nothing to plot, skipped")
+        return False
+    axis.set_xlim(min(extents) - 60, max(extents) + 60)
+    axis.set_xlabel("instance size (cities)", fontsize=8.5)
+    axis.set_ylabel("gap to the published optimum (%)", fontsize=8.5)
+    axis.set_title("zero-shot transfer: the operator was evolved on 51-100 cities\n"
+                   "(points = 21 held-out instances; dash = method mean)", fontsize=8.8)
+    axis.grid(alpha=0.25, lw=0.6)
+    axis.tick_params(labelsize=7.5)
+    axis.legend(fontsize=7, loc="upper left", framealpha=0.9, title="mean gap",
+                title_fontsize=7)
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=dpi)
+    plt.close(fig)
+    print("  F5 -> %s" % (out_path,))
+    return True
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
     runs_dir = Path(args.runs_dir)
@@ -433,6 +498,7 @@ def main(argv=None) -> int:
         figure_ladder_paper(found, "final", out_dir / "F2_ladder_paper.png"),
         figure_paired(found, "final", out_dir / "F3_paired_final.png", args.dpi),
         figure_ablation(runs_dir, ["search", "final"], out_dir / "F4_ablation.png", args.dpi),
+        figure_transfer(runs_dir, out_dir / "F5_transfer.png", args.dpi),
     ]
     print("done: %d/%d figures" % (sum(1 for d in done if d), len(done)))
     return 0 if any(done) else 1
