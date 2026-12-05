@@ -123,6 +123,24 @@ def fmt_mag(value, unit="%"):
     return "%.0f" % (abs(value),)
 
 
+#: Two-sided 95% Student-t critical values, indexed by degrees of freedom.
+#: With 13 paired instances the normal approximation (1.96) understates the
+#: half-width by about 11%, which is enough to matter near the significance line.
+T95 = (12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
+       2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086,
+       2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042)
+
+
+def t95(n):
+    """Two-sided 95% t critical value for ``n`` paired observations."""
+    df = n - 1
+    if df < 1:
+        return None
+    if df <= len(T95):
+        return T95[df - 1]
+    return 1.96          # normal approximation once the table runs out
+
+
 def paired(a, b):
     """Paired statistics on the per-instance means of two methods."""
     common = [name for name in a if name in b and a[name] is not None and b[name] is not None]
@@ -131,12 +149,13 @@ def paired(a, b):
     mean = sum(diffs) / n if n else None
     sd = stdev(diffs)
     se = sd / math.sqrt(n) if n else None
+    critical = t95(n) if n else None
     wins = sum(1 for d in diffs if d < 0)   # A smaller gap/length -> A better
     losses = sum(1 for d in diffs if d > 0)
     ties = n - wins - losses
     return {
-        "n": n, "mean": mean, "sd": sd, "se": se,
-        "ci": 1.96 * se if se is not None else None,
+        "n": n, "mean": mean, "sd": sd, "se": se, "t": critical,
+        "ci": critical * se if (se is not None and critical is not None) else None,
         "wins": wins, "losses": losses, "ties": ties,
         "diffs": diffs, "instances": common,
     }
@@ -189,7 +208,8 @@ def main(argv=None) -> int:
         lines.append("")
         lines.append("- instances compared: **%d**" % stat["n"])
         lines.append("- mean difference: **%s**" % fmt(stat["mean"], unit))
-        lines.append("- 95%% CI of the mean difference: ±%s" % fmt_mag(stat["ci"], unit))
+        lines.append("- 95%% CI of the mean difference (paired t, df=%d): ±%s"
+                     % (stat["n"] - 1, fmt_mag(stat["ci"], unit)))
         lines.append("- standard deviation of the differences: %s" % fmt_mag(stat["sd"], unit))
         lines.append("- %s better on **%d**, %s better on **%d**, ties **%d**"
                      % (a_label, stat["wins"], b_label, stat["losses"], stat["ties"]))

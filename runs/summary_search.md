@@ -36,7 +36,7 @@
 
 - instances compared: **12**
 - mean difference: **+0.02%**
-- 95% CI of the mean difference: ±0.14%
+- 95% CI of the mean difference (paired t, df=11): ±0.16%
 - standard deviation of the differences: 0.25%
 - llm better on **3**, control better on **1**, ties **8**
 - verdict: **inconclusive**
@@ -45,7 +45,7 @@
 
 - instances compared: **12**
 - mean difference: **-0.09%**
-- 95% CI of the mean difference: ±0.23%
+- 95% CI of the mean difference (paired t, df=11): ±0.26%
 - standard deviation of the differences: 0.40%
 - llm better on **3**, related better on **2**, ties **7**
 - verdict: **inconclusive**
@@ -54,7 +54,7 @@
 
 - instances compared: **12**
 - mean difference: **-0.01%**
-- 95% CI of the mean difference: ±0.16%
+- 95% CI of the mean difference (paired t, df=11): ±0.17%
 - standard deviation of the differences: 0.27%
 - llm better on **3**, llm-raw better on **2**, ties **7**
 - verdict: **inconclusive**
@@ -63,7 +63,7 @@
 
 - instances compared: **12**
 - mean difference: **-0.03%**
-- 95% CI of the mean difference: ±0.05%
+- 95% CI of the mean difference (paired t, df=11): ±0.06%
 - standard deviation of the differences: 0.09%
 - control better on **4**, control-raw better on **1**, ties **7**
 - verdict: **inconclusive**

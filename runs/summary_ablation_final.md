@@ -30,7 +30,7 @@
 
 - instances compared: **13**
 - mean difference: **-0.12%**
-- 95% CI of the mean difference: ±0.18%
+- 95% CI of the mean difference (paired t, df=12): ±0.20%
 - standard deviation of the differences: 0.34%
 - all 7 features better on **7**, without gap better on **5**, ties **1**
 - verdict: **inconclusive**
@@ -39,7 +39,7 @@
 
 - instances compared: **13**
 - mean difference: **-0.15%**
-- 95% CI of the mean difference: ±0.23%
+- 95% CI of the mean difference (paired t, df=12): ±0.26%
 - standard deviation of the differences: 0.43%
 - all 7 features better on **8**, without saving better on **4**, ties **1**
 - verdict: **inconclusive**
@@ -48,7 +48,7 @@
 
 - instances compared: **13**
 - mean difference: **-0.85%**
-- 95% CI of the mean difference: ±0.44%
+- 95% CI of the mean difference (paired t, df=12): ±0.49%
 - standard deviation of the differences: 0.82%
 - all 7 features better on **12**, without related better on **0**, ties **1**
 - verdict: **all 7 features is better with 95% confidence**
@@ -57,7 +57,7 @@
 
 - instances compared: **13**
 - mean difference: **-0.20%**
-- 95% CI of the mean difference: ±0.30%
+- 95% CI of the mean difference (paired t, df=12): ±0.34%
 - standard deviation of the differences: 0.56%
 - all 7 features better on **7**, without density better on **5**, ties **1**
 - verdict: **inconclusive**
@@ -66,7 +66,7 @@
 
 - instances compared: **13**
 - mean difference: **-0.19%**
-- 95% CI of the mean difference: ±0.25%
+- 95% CI of the mean difference (paired t, df=12): ±0.27%
 - standard deviation of the differences: 0.45%
 - all 7 features better on **8**, without angle better on **4**, ties **1**
 - verdict: **inconclusive**
@@ -75,7 +75,7 @@
 
 - instances compared: **13**
 - mean difference: **-0.18%**
-- 95% CI of the mean difference: ±0.20%
+- 95% CI of the mean difference (paired t, df=12): ±0.22%
 - standard deviation of the differences: 0.36%
 - all 7 features better on **9**, without pos better on **2**, ties **2**
 - verdict: **inconclusive**

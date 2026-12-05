@@ -32,8 +32,8 @@ import summarize  # noqa: E402
 #: cannot be removed without changing what "score 0" means.
 FEATURES = ("gap", "saving", "related", "density", "angle", "pos")
 
-LO_PATTERN = re.compile(r"_lo_([a-z]+)_s(\d+)$")
-BASE_PATTERN = re.compile(r"(?:^|_)ctl(\d+)$")
+LO_PATTERN = re.compile(r"lo_([a-z]+)_s(\d+)")
+BASE_PATTERN = re.compile(r"ctl(\d+)")
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -58,13 +58,18 @@ def collect(runs_dir: Path, group: str):
         csv_path = directory / ("%s.csv" % (group,))
         if not csv_path.is_file():
             continue
-        lo = LO_PATTERN.search(directory.name)
+        # Match the tag (the part after the timestamp), not the whole directory
+        # name: a "<ts>_big_ctl0" probe would otherwise be pooled into the
+        # baseline column as a fourth seed, shifting "all 7 features" by 0.02.
+        parts = directory.name.split("_", 1)
+        tag = parts[1] if len(parts) == 2 else ""
+        lo = LO_PATTERN.fullmatch(tag)
         if lo:
             ablated.setdefault(lo.group(1), []).append((int(lo.group(2)), csv_path))
             continue
-        if "_raw_" in directory.name:      # raw-distance controls are a different config
+        if tag.startswith("raw_"):         # raw-distance controls are a different config
             continue
-        ctl = BASE_PATTERN.search(directory.name)
+        ctl = BASE_PATTERN.fullmatch(tag)
         if ctl:
             base.append((int(ctl.group(1)), csv_path))
 
